@@ -1,0 +1,20 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+
+# Editor/agent local config: machine-specific paths and permission grants, of no
+# use to anyone else and it leaks local folder layout.
+.claude/
+
+# THE DATASET IS NOT PUBLISHED.
+#
+# ambigram-lib/ is original hand-lettering — every saved pairing and finished word.
+# This repo is public, so the artwork stays out of it and the tool ships on its own.
+# Nothing in the code needs it: the folder is created on first save.
+#
+# To back the dataset up instead, either keep it in a SEPARATE private repo, or
+# remove this line and commit it here deliberately. Get that decision right the
+# first time — once pushed to a public repo, git history keeps the blobs and GitHub
+# may have cached or forked them, so undoing it means rewriting history.
+ambigram-lib/

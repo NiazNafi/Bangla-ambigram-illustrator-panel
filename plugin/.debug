@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Remote-debug port for the panel.
+
+  A CEP panel has no visible console, so without this the only way to see a JS
+  error is the panel's own log pane. With this file in place (and PlayerDebugMode
+  set, which the installer does), open http://localhost:8089 in a browser while
+  Illustrator is running to get real Chrome DevTools against the panel.
+
+  The Extension Id must match CSXS/manifest.xml exactly or CEP ignores the entry.
+-->
+<ExtensionList>
+  <Extension Id="com.niaz.ambigram.panel">
+    <HostList>
+      <Host Name="ILST" Port="8089" />
+    </HostList>
+  </Extension>
+</ExtensionList>

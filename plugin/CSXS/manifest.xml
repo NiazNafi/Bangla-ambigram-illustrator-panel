@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CEP manifest for the Ambigram Library panel.
+
+  Illustrator has no public UXP, so CEP is the platform (see README "Platform").
+  Host name for Illustrator is ILST. The version range is deliberately wide so
+  this loads on Illustrator 2024 (28) through future releases; Illustrator 2026
+  reports 30.x.
+-->
+<ExtensionManifest Version="7.0"
+                   ExtensionBundleId="com.niaz.ambigram"
+                   ExtensionBundleName="Ambigram Library"
+                   ExtensionBundleVersion="0.1.0">
+
+  <ExtensionList>
+    <Extension Id="com.niaz.ambigram.panel" Version="0.1.0" />
+  </ExtensionList>
+
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="ILST" Version="[28.0,99.9]" />
+    </HostList>
+    <LocaleList>
+      <Locale Code="All" />
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="9.0" />
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+
+  <DispatchInfoList>
+    <Extension Id="com.niaz.ambigram.panel">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./index.html</MainPath>
+          <ScriptPath>./host/ambigram.jsx</ScriptPath>
+          <!--
+            The panel is loaded from file:// but fetches http://localhost:3179.
+            The service already sends Access-Control-Allow-Origin, and these two
+            flags stop CEF's file-origin rules from blocking the request before
+            it gets there. Standard CEP incantation; nothing broader than file
+            access is relaxed.
+          -->
+          <CEFCommandLine>
+            <Parameter>--allow-file-access</Parameter>
+            <Parameter>--allow-file-access-from-files</Parameter>
+          </CEFCommandLine>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>Ambigram Library</Menu>
+          <Geometry>
+            <Size><Height>560</Height><Width>320</Width></Size>
+            <MinSize><Height>400</Height><Width>260</Width></MinSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>

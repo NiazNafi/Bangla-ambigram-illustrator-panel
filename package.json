@@ -1,0 +1,20 @@
+{
+  "name": "ambigram-tool",
+  "version": "0.1.0",
+  "description": "Bangla ambigram pairing library + suggestion service for Illustrator 2026 (CEP)",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "start": "node src/server.js",
+    "test": "node --test",
+    "demo": "node demo/matcher.demo.js",
+    "demo:service": "node demo/service.demo.js",
+    "sheets": "node tools/audit-sheets.js",
+    "reindex": "node tools/migrate-names.js",
+    "launch": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/launch-portable.ps1"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Ambigram Library</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", sans-serif; font-size: 12px; margin: 0; padding: 10px;
+      background: #323232; color: #e8e8e8;
+    }
+    h4 {
+      margin: 0 0 6px; font-size: 11px; text-transform: uppercase;
+      letter-spacing: .06em; color: #9b9b9b; font-weight: 600;
+    }
+    section { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #414141; }
+    section:last-of-type { border-bottom: none; }
+    .row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+    input[type=text] {
+      background: #232323; color: #e8e8e8; border: 1px solid #565656;
+      border-radius: 3px; padding: 5px 7px; font-size: 13px; min-width: 0;
+    }
+    /* Bangla glyphs need room and a font that renders them */
+    .letter {
+      width: 52px; text-align: center; font-size: 17px;
+      font-family: "Nirmala UI", "Vrinda", "Segoe UI", sans-serif;
+    }
+    #word, #ambWord, #readsAs {
+      flex: 1; font-size: 15px;
+      font-family: "Nirmala UI", "Vrinda", "Segoe UI", sans-serif;
+    }
+    #readsAs { font-size: 13px; }
+    #fontName { flex: 1; font-size: 12px; }
+    /* Says which of the two kinds the current fields describe, live. */
+    .typetag {
+      flex: none; font-size: 9px; letter-spacing: .04em; padding: 3px 5px;
+      border-radius: 2px; white-space: nowrap; font-family: "Segoe UI", sans-serif;
+    }
+    .typetag.amb { background: #2a4a6b; color: #cde4ff; }
+    .typetag.sym { background: #6b4fb0; color: #fff; }
+
+    /* The font field: not inside either <details> below, so it stays visible and
+       usable whichever of Pair or Dataset is collapsed — both saves read it. */
+    .sharedfont { padding-bottom: 8px; }
+    .fieldcap {
+      font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+      color: #9b9b9b; font-weight: 600; margin-bottom: 6px;
+    }
+    .fieldcap .hint { text-transform: none; letter-spacing: 0; color: #6f6f6f; font-weight: 400; }
+
+    /* The field the on-screen keyboard (and a chip's letter keys) types into.
+       Typing via a virtual key looks identical to the OS keyboard otherwise, so
+       without this the one thing that told you where letters were about to land
+       was a small text label under a different section entirely. */
+    .kbtarget { border-color: #1473e6; box-shadow: 0 0 0 1px #1473e6; }
+    button {
+      background: #4b4b4b; color: #e8e8e8; border: 1px solid #5f5f5f;
+      border-radius: 3px; padding: 5px 9px; font-size: 11px; cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { background: #585858; }
+    button:disabled { opacity: .45; cursor: default; }
+    button.primary { background: #1473e6; border-color: #1473e6; }
+    button.primary:hover:not(:disabled) { background: #2a7ee8; }
+    /* fragment marking. The ticks line up under the two letter fields, so which
+       side each one belongs to is positional rather than needing a label. */
+    .fragticks { margin-top: -2px; margin-bottom: 4px; }
+    .fragtick {
+      width: 52px; text-align: center; font-size: 9.5px; color: #9b9b9b;
+      cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    .fragtick input { margin: 0 1px 0 0; vertical-align: middle; }
+    .fragtick:hover { color: #d8d8d8; }
+    /*
+     * The tick row mirrors the letter row exactly: same .row gap, same 52px
+     * fields, and a spacer the same fixed width as the ↔ separator. Giving both
+     * a FIXED width is what keeps the second tick under letter B — sizing the
+     * separator by its glyph made the tick drift left by the glyph's width.
+     */
+    .sep { width: 12px; text-align: center; color: #777; flex: none; }
+    .fragspacer { width: 12px; flex: none; }
+
+    .fragdetail { display: none; align-items: center; gap: 5px; margin-bottom: 5px; }
+    .fragdetail.on { display: flex; }
+    .fragwho {
+      flex: none; min-width: 20px; text-align: center; font-size: 13px;
+      color: #cbb6ff; font-family: "Nirmala UI", "Vrinda", "Segoe UI", sans-serif;
+    }
+    .fragdetail select {
+      background: #232323; color: #e8e8e8; border: 1px solid #565656;
+      border-radius: 3px; padding: 4px 3px; font-size: 10.5px; flex: none;
+    }
+    .fragdetail input[type=text] { flex: 1; font-size: 11px; padding: 4px 6px; }
+
+    /* Fragment badge, wherever a combination is shown. Purple so it reads as a
+       property of the combination, distinct from green (staged) and blue (action). */
+    .fragbadge {
+      background: #6b4fb0; color: #fff; font-size: 8.5px; line-height: 1.3;
+      padding: 1px 3px; border-radius: 2px; letter-spacing: .03em;
+      font-family: "Segoe UI", sans-serif; flex: none;
+    }
+    .variant .fragbadge { position: absolute; bottom: 17px; left: 1px; }
+
+    /* split button: main action + caret opening a small menu */
+    .split { position: relative; display: inline-flex; }
+    .split > button { border-radius: 0; }
+    .split > button:first-child { border-radius: 3px 0 0 3px; }
+    .split > button.caret {
+      border-radius: 0 3px 3px 0; border-left: none; padding: 5px 5px; font-size: 9px;
+    }
+    .menu {
+      display: none; position: absolute; top: 100%; left: 0; z-index: 20;
+      min-width: 158px; margin-top: 2px; padding: 3px;
+      background: #3c3c3c; border: 1px solid #5f5f5f; border-radius: 3px;
+      box-shadow: 0 3px 9px rgba(0,0,0,.45);
+    }
+    .menu.open { display: block; }
+    /* The menu picks the button's mode, so the live one is ticked. The padding
+       leaves room for the tick on both, to stop the labels shifting. */
+    .menuitem {
+      padding: 5px 8px 5px 20px; font-size: 11px; border-radius: 2px;
+      cursor: pointer; white-space: nowrap; position: relative;
+    }
+    .menuitem:hover { background: #1473e6; color: #fff; }
+    .menuitem.active { color: #fff; }
+    .menuitem.active::before {
+      content: '\2713'; position: absolute; left: 7px; color: #4caf7d;
+    }
+    .menuitem.active:hover::before { color: #fff; }
+
+    .status { font-size: 11px; color: #9b9b9b; min-height: 15px; margin-top: 2px; }
+    .status.ok { color: #4caf7d; }
+    .status.err { color: #ec5b56; }
+    .status.warn { color: #e8a33d; }
+
+    #chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      border-radius: 11px; padding: 3px 10px; font-size: 14px;
+      font-family: "Nirmala UI", "Vrinda", "Segoe UI", sans-serif;
+      border: 1px solid transparent; cursor: default; user-select: none;
+    }
+    .chip.have { background: #1e4d33; border-color: #2f7d52; color: #b8f0cf; cursor: pointer; }
+    .chip.have:hover { background: #2a6644; }
+    .chip.missing { background: #3d3d3d; border-color: #555; color: #a0a0a0; }
+    .chip img { width: 20px; height: 20px; background: #fff; border-radius: 2px; }
+    #units { font-size: 11px; color: #8f8f8f; margin-top: 6px; }
+
+    details { margin-top: 4px; }
+    summary { cursor: pointer; font-size: 11px; color: #9b9b9b; outline: none; }
+    /* stored versions of a pair */
+    #variants { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .variant {
+      position: relative; width: 60px; cursor: pointer;
+      border: 1px solid #565656; border-radius: 4px; background: #fff;
+      overflow: hidden;
+    }
+    .variant:hover { border-color: #1473e6; box-shadow: 0 0 0 1px #1473e6; }
+    .variant img { display: block; width: 100%; height: 60px; object-fit: contain; }
+    .variant .vlabel {
+      background: #3a3a3a; color: #c8c8c8; font-size: 9.5px; text-align: center;
+      padding: 2px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .variant .vdel {
+      position: absolute; top: 1px; right: 1px; width: 15px; height: 15px;
+      line-height: 14px; text-align: center; border-radius: 50%;
+      background: rgba(30,30,30,.72); color: #fff; font-size: 11px; display: none;
+    }
+    .variant:hover .vdel { display: block; }
+    .variant .vdel:hover { background: #d33; }
+    /* + stages this exact version for the next word. Opposite corner from ×, so
+       a misaimed click can't delete what you meant to add. */
+    .variant .vadd {
+      position: absolute; top: 1px; left: 1px; width: 15px; height: 15px;
+      line-height: 14px; text-align: center; border-radius: 50%;
+      background: rgba(30,30,30,.72); color: #fff; font-size: 12px; display: none;
+    }
+    .variant:hover .vadd { display: block; }
+    .variant .vadd:hover { background: #2f7d52; }
+    .variant.staged { border-color: #2f7d52; box-shadow: 0 0 0 1px #2f7d52; }
+
+    /* combinations staged for the next word */
+    #wordChips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    #wordChips:empty { margin-top: 0; }
+    .wchip {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #1e4d33; border: 1px solid #2f7d52; color: #b8f0cf;
+      border-radius: 11px; padding: 3px 5px 3px 10px; font-size: 14px;
+      font-family: "Nirmala UI", "Vrinda", "Segoe UI", sans-serif;
+      user-select: none;
+    }
+    .wchip .wx {
+      width: 15px; height: 15px; line-height: 14px; text-align: center;
+      border-radius: 50%; background: rgba(0,0,0,.28); color: #d8ffe8;
+      font-size: 11px; cursor: pointer; font-family: "Segoe UI", sans-serif;
+    }
+    .wchip .wx:hover { background: #d33; color: #fff; }
+
+    /* Chips are draggable, because their ORDER is the word's reading order and
+       gets written to the sheet that way. */
+    .wchip { cursor: grab; }
+    .wchip.dragging { opacity: .4; cursor: grabbing; }
+    /* Where it would land. A border rather than a gap, so nothing reflows
+       mid-drag and moves the target out from under the cursor. */
+    .wchip.dropbefore { box-shadow: -3px 0 0 0 #6cf; }
+    .wchip.dropafter  { box-shadow:  3px 0 0 0 #6cf; }
+    /* The × keeps its own cursor; it is a click target, not a drag handle. */
+    .wchip .wx { cursor: pointer; }
+
+    /* Each letter of a chip is a key that types into the focused field, so the
+       letters already on screen save a trip to the keyboard. Raised like a key
+       so it doesn't read as plain label text. */
+    .wchip .wlabel { display: inline-flex; align-items: center; gap: 2px; }
+    .wchip .ckey {
+      cursor: pointer; border-radius: 4px; padding: 0 3px;
+      background: rgba(255,255,255,.10); border: 1px solid rgba(184,240,207,.35);
+    }
+    .wchip .ckey:hover { background: #b8f0cf; color: #12331f; border-color: #b8f0cf; }
+    .wchip .ckey:active { background: #6cf; color: #06232e; }
+
+    /* dataset: saved words. Wider than a variant tile because the word text
+       matters as much as the picture when scanning the dataset. */
+    #wordTiles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .wordtile {
+      position: relative; width: 84px; cursor: pointer;
+      border: 1px solid #565656; border-radius: 4px; background: #fff;
+      overflow: hidden;
+    }
+    .wordtile:hover { border-color: #1473e6; box-shadow: 0 0 0 1px #1473e6; }
+    .wordtile img { display: block; width: 100%; height: 56px; object-fit: contain; }
+    .wordtile .wtext {
+      background: #3a3a3a; color: #e8e8e8; font-size: 12px; text-align: center;
+      padding: 2px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      font-family: "Nirmala UI", "Vrinda", "Segoe UI", sans-serif;
+    }
+    .wordtile .wmeta {
+      background: #333; color: #8f8f8f; font-size: 9px; text-align: center;
+      padding: 1px 3px;
+    }
+    .wordtile .vdel {
+      position: absolute; top: 1px; right: 1px; width: 15px; height: 15px;
+      line-height: 14px; text-align: center; border-radius: 50%;
+      background: rgba(30,30,30,.72); color: #fff; font-size: 11px; display: none;
+    }
+    .wordtile:hover .vdel { display: block; }
+    .wordtile .vdel:hover { background: #d33; }
+
+    /* Correct this row's text / font / combinations. Top-LEFT, the corner opposite
+       × — a misaimed click then edits rather than deletes. */
+    .wordtile .wedit {
+      position: absolute; top: 1px; left: 1px; width: 15px; height: 15px;
+      line-height: 14px; text-align: center; border-radius: 50%;
+      background: rgba(30,30,30,.72); color: #fff; font-size: 9px; display: none;
+    }
+    .wordtile:hover .wedit { display: block; }
+    .wordtile .wedit:hover { background: #1473e6; }
+    /* The row currently being corrected stays marked while the fields are edited,
+       so there is no doubt about which one "Save changes" will write to. */
+    .wordtile.editing { border-color: #e8a33d; box-shadow: 0 0 0 1px #e8a33d; }
+    .wordtile.editing .wedit { display: block; background: #e8a33d; }
+
+    /* The edit bar. Amber, not the usual blue: this writes over a row that already
+       exists, which is the one action in the panel that can lose earlier data. */
+    .editbar { display: none; align-items: center; }
+    .editbar.on { display: flex; }
+    .editwhat {
+      flex: 1 1 100%; font-size: 10px; color: #e8a33d;
+      font-family: "Nirmala UI", "Segoe UI", sans-serif;
+    }
+    #btnSaveEdit { background: #b5761c; border-color: #b5761c; }
+    #btnSaveEdit:hover:not(:disabled) { background: #cc8720; }
+
+    /*
+     * Flip: turns the thumbnail 180° so the other reading can be checked without
+     * leaving the panel, and makes the tile place it turned. Bottom-left, clear of
+     * × (top-right) and ✎ / + (top-left).
+     */
+    .vflip {
+      position: absolute; bottom: 1px; left: 1px; width: 15px; height: 15px;
+      line-height: 14px; text-align: center; border-radius: 50%;
+      background: rgba(30,30,30,.72); color: #fff; font-size: 10px; display: none;
+    }
+    .variant:hover .vflip, .wordtile:hover .vflip { display: block; }
+    .vflip:hover { background: #1473e6; }
+    /* Stays visible while flipped, so the state is never hidden. */
+    .variant.flipped .vflip, .wordtile.flipped .vflip { display: block; background: #1473e6; }
+    .variant.flipped img, .wordtile.flipped img { transform: rotate(180deg); }
+    .variant.flipped, .wordtile.flipped { border-color: #1473e6; }
+
+    /* collapsible sections */
+    section > details > summary { font-size: 11px; text-transform: uppercase;
+      letter-spacing: .06em; color: #9b9b9b; font-weight: 600; margin-bottom: 6px; }
+    section > details[open] > summary { margin-bottom: 8px; }
+    summary::-webkit-details-marker { color: #6f6f6f; }
+
+    /*
+     * Two columns, wrapping to one when there isn't room.
+     *
+     * flex-wrap with a min-width on each column rather than a media query: the
+     * panel is resized freely and by the user, so the layout should respond to the
+     * width it actually has rather than to a guessed breakpoint.
+     */
+    .cols { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: flex-start; }
+    .col { min-width: 0; }
+    /*
+     * The bases are set from the NARROWEST thing in each column, not from what
+     * looks comfortable — a docked CEP panel is about 310px wide, and a basis that
+     * doesn't fit twice inside that wraps the layout back to one column, which is
+     * the whole thing this is meant to avoid.
+     *
+     * 128px is the letter row: two 52px fields, the 12px ↔ and two 6px gaps. The
+     * keyboard gets the same, which is four keys wide. Everything else in either
+     * column (buttons, tiles, the font combobox) wraps on its own.
+     */
+    .colwork { flex: 1 1 128px; }
+    .colkb   { flex: 1 1 128px; }
+
+    /* keyboard */
+    #kbTabs { gap: 4px; }
+    /* Section headings inside a merged tab. Full width of the grid, so স্বর /
+       ব্যঞ্জন / কার / ফলা stay findable now that they share one tab. */
+    .ksec {
+      grid-column: 1 / -1; font-size: 9.5px; letter-spacing: .05em;
+      color: #8f8f8f; margin: 4px 0 0; text-transform: none;
+      font-family: "Nirmala UI", "Segoe UI", sans-serif;
+    }
+    .ksec:first-child { margin-top: 0; }
+    .tab {
+      background: #3a3a3a; border: 1px solid #4e4e4e; color: #b0b0b0;
+      border-radius: 3px; padding: 3px 8px; font-size: 10.5px; cursor: pointer;
+      font-family: "Nirmala UI", "Segoe UI", sans-serif;
+    }
+    .tab.active { background: #1473e6; border-color: #1473e6; color: #fff; }
+    /* 30px, not 34px: in a keyboard column beside the work column there is only
+       about 140px to play with, and 34px fit three keys per row where 30px fits
+       four. The keys still stretch to fill (1fr), so a wider panel gets wider
+       keys rather than a gap at the end. */
+    #keys {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+      gap: 3px; margin-top: 6px;
+    }
+    /* Rows are kept tight on purpose. Four groups share the বর্ণ tab, so at four
+       keys per row the tab is ~20 rows — every pixel of row height is 20px of
+       scrolling. The glyph stays at 16px; only the padding around it gave way. */
+    .key {
+      background: #464646; border: 1px solid #585858; color: #f0f0f0;
+      border-radius: 3px; padding: 3px 2px; cursor: pointer; text-align: center;
+      font-size: 16px; line-height: 1.25; min-height: 26px;
+      font-family: "Nirmala UI", "Vrinda", "Segoe UI", sans-serif;
+    }
+    .key:hover { background: #1473e6; border-color: #1473e6; }
+    .key:active { background: #0d5bb9; }
+    .key.wide { grid-column: span 2; font-size: 14px; }
+
+    #log {
+      white-space: pre-wrap; font-family: Consolas, monospace; font-size: 10.5px;
+      background: #1e1e1e; color: #d4d4d4; padding: 6px; border-radius: 3px;
+      height: 150px; overflow: auto; user-select: text; border: 1px solid #444;
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+
+<!--
+  Two columns: the work on the left, the keyboard on the right, so typing doesn't
+  mean scrolling past the panel you were working in. They stack back into one
+  column when the panel is too narrow to hold both — the manifest allows 260px.
+-->
+<div class="cols">
+ <div class="col colwork">
+
+  <!-- FONT: shared by both sections below, not owned by either — a pair variant
+       and the word it ends up in both get their filename from this same value.
+       Not a <details>: it has to stay visible and usable whichever of Pair or
+       Dataset is collapsed. -->
+  <section class="sharedfont">
+    <div class="fieldcap">Font <span class="hint">— shared by Pair and Dataset saves</span></div>
+    <div class="row">
+      <!-- Combobox: pick a font already used, or type a new one. A plain input
+           with a datalist does both, and needs no scripting to open. -->
+      <input type="text" id="fontName" list="fontList" placeholder="font name…" title="The font or lettering style. Part of a pair variant's record and of the word's filename — both saves use this one field." />
+      <datalist id="fontList"></datalist>
+    </div>
+  </section>
+
+  <!-- THE PAIR: specify two letters, then save into it or fetch what's stored.
+       This is the primary path — word lookup can't reach pairs that involve a
+       combining mark like ী, since those never stand alone as a unit. -->
+  <section>
+    <details id="pairWrap" open>
+    <summary>Pair</summary>
+    <div class="row">
+      <input type="text" id="letterA" class="letter" placeholder="ক" title="First letter" />
+      <span class="sep">&harr;</span>
+      <input type="text" id="letterB" class="letter" placeholder="খ" title="Reads as" />
+      <button id="btnFromName" title="Read letters from an amb_&lt;a&gt;_&lt;b&gt; group name">From name</button>
+    </div>
+    <!-- Fragment marking, one tick per letter and aligned under its field: a
+         combination can be a fragment of either letter, or of both. Ticking
+         reveals which part it is and a free note. -->
+    <div class="row fragticks">
+      <label class="fragtick" title="This side is only part of the letter"><input type="checkbox" id="fragA" /> frag</label>
+      <span class="fragspacer"></span>
+      <label class="fragtick" title="This side is only part of the letter"><input type="checkbox" id="fragB" /> frag</label>
+    </div>
+    <div class="fragdetail" id="fragDetailA">
+      <span class="fragwho" id="fragWhoA">A</span>
+      <!-- Values must match FRAGMENT_PARTS in src/lib.js — a test enforces it,
+           because anything not on that list is silently stored as "other". -->
+      <select id="fragPartA" title="Which part of the letter this is">
+        <option value="beginning">beginning</option>
+        <option value="middle">middle</option>
+        <option value="end">end</option>
+        <option value="other">other</option>
+      </select>
+      <input type="text" id="fragNoteA" placeholder="note (what part exactly)…" />
+    </div>
+    <div class="fragdetail" id="fragDetailB">
+      <span class="fragwho" id="fragWhoB">B</span>
+      <select id="fragPartB" title="Which part of the letter this is">
+        <option value="beginning">beginning</option>
+        <option value="middle">middle</option>
+        <option value="end">end</option>
+        <option value="other">other</option>
+      </select>
+      <input type="text" id="fragNoteB" placeholder="note (what part exactly)…" />
+    </div>
+    <div class="row">
+      <button id="btnLookup" class="primary" title="Both letters: every version of that one pair. One letter: every pair that uses it.">Find</button>
+      <!-- Split button: the main action saves, the caret offers saving AND
+           staging the combination for the next word in one go. -->
+      <span class="split">
+        <button id="btnSave" title="Save the current selection as a version of this pair">Save selection</button>
+        <button id="btnSaveMenu" class="caret" title="More save options">&#9662;</button>
+        <div id="saveMenu" class="menu">
+          <div class="menuitem" id="miSave">Save selection</div>
+          <div class="menuitem" id="miSaveAdd">Save &amp; add to word</div>
+        </div>
+      </span>
+      <button id="btnCheck" title="Compare selected geometry against exported SVG">Check</button>
+    </div>
+    <div class="status" id="saveStatus"></div>
+    <div id="variants"></div>
+    </details>
+  </section>
+
+  <!-- THE DATASET: type the word, select the finished ambigram, save. Records the
+       word text, its SVG, a rendered PNG, and the combinations staged as chips
+       below — which is what links a finished word to the pairs it was built from.
+       Selection-based, like the pair save, so there is one export path not two. -->
+  <section>
+    <details id="datasetWrap" open>
+    <summary>Dataset — finished word</summary>
+    <div class="row">
+      <input type="text" id="ambWord" placeholder="word 1 — read upright…" title="The word this reads as the right way up" />
+      <button id="btnWordFromName" title="Read the word from the selected group's name, or its layer's">From name</button>
+    </div>
+    <!-- Combinations staged for the next word. Built by "Save & add to word" and
+         the + on a stored version; each chip removable before you commit. -->
+    <div id="wordChips"></div>
+    <div class="status" id="chipHint"></div>
+    <div class="row">
+      <input type="text" id="readsAs" placeholder="word 2 — read flipped, if different…" title="What it reads as rotated 180°. Leave blank when it reads as the same word — that is what makes it an ambigram rather than a symbiotogram." />
+      <span class="typetag" id="typeTag" title="Derived from whether word 2 differs from word 1"></span>
+    </div>
+    <div class="row">
+      <button id="btnSaveWord" class="primary" title="Save what is currently selected as this word">Save selection as word</button>
+    </div>
+    <!-- Shown only while correcting a word already in the dataset (the ✎ on a
+         tile). Replaces the save button rather than sitting beside it, so there is
+         never a choice between "update this" and "add another" to get wrong. -->
+    <div class="row editbar" id="editBar">
+      <span class="editwhat" id="editWhat"></span>
+      <button id="btnSaveEdit" class="primary" title="Write these fields back to that dataset row. The artwork is not touched.">Save changes</button>
+      <button id="btnCancelEdit" title="Leave it as it was">Cancel</button>
+    </div>
+    <div class="row">
+      <!-- The word list is fetched only when asked for: every row carries a
+           thumbnail, so loading it on open costs a six-figure payload to show
+           something you may not be looking at. -->
+      <button id="btnWords" title="Load and show the words already in the dataset">Show words</button>
+      <button id="btnSheets" title="Rebuild and locate the tracking sheets">Sheets</button>
+    </div>
+    <div class="status" id="wordStatus"></div>
+    <div id="wordTiles"></div>
+    </details>
+  </section>
+
+  <!-- Optional convenience: which pairs of a word's units already exist -->
+  <section>
+    <details id="wordWrap">
+      <summary>Find pairs in a word</summary>
+      <div class="row" style="margin-top:7px">
+        <input type="text" id="word" placeholder="type a word…" />
+        <button id="btnFind">Find</button>
+      </div>
+      <div class="status" id="findStatus"></div>
+      <div id="chips"></div>
+      <div id="units"></div>
+    </details>
+  </section>
+
+ </div><!-- /colwork -->
+
+ <div class="col colkb">
+  <!-- On-screen Bangla keyboard: no OS layout needed, and conjuncts are
+       composable by hand (hasanta + consonant) per the manual-pairing design -->
+  <section>
+    <details id="kbWrap" open>
+      <summary>
+        Bangla keyboard <span id="kbTarget" style="color:#1473e6"></span>
+      </summary>
+      <div class="row" id="kbTabs" style="margin-top:7px"></div>
+      <div id="keys"></div>
+      <div class="row" style="margin-top:7px">
+        <button id="kbSpace" style="flex:1">space</button>
+        <button id="kbBack" title="Delete one character">&#9003; back</button>
+        <button id="kbClear">clear</button>
+      </div>
+      <div class="status" id="kbHint"></div>
+    </details>
+  </section>
+ </div><!-- /colkb -->
+</div><!-- /cols -->
+
+  <!-- Diagnostics stay available but out of the way -->
+  <section>
+    <details id="diag">
+      <summary>Diagnostics</summary>
+      <div class="row" style="margin-top:6px">
+        <button id="btnEnv">API</button>
+        <button id="btnSel">Selection</button>
+        <button id="btnExport">Export SVG</button>
+        <button id="btnPing">Ping</button>
+      </div>
+      <div class="row">
+        <button id="btnClear">Clear</button>
+        <button id="btnCopy">Copy log</button>
+      </div>
+      <div id="log"></div>
+    </details>
+  </section>
+
+  <script src="cep-shim.js"></script>
+  <script src="index.js"></script>
+</body>
+</html>
